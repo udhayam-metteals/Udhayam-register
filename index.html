@@ -272,7 +272,7 @@ function prodPage(){
 function menu(){
  const inProd=tab==='D'||tab==='Z'||tab===-2||tab>=0;
  const btn=(attr,l,on)=>`<button ${attr} ${on?'aria-current="page"':''}>${esc(l)}</button>`,go=(k,l)=>btn(`data-go="${k}"`,l,tab===k);
- $('nav').innerHTML=go('G','Overview')+btn('data-t="-1"','Dashboard',tab===-1)+go('S','Sales')+go('P','Purchases')+btn('data-go="D"','Production',inProd)+go('X','Expenses')+go('K','Stock')+go('M','Profit')+go('R','Rate calculator')+go('B','Billing')+go('Y','Day book')+go('Q','Pending payments')+go('V','Invoice');
+ $('nav').innerHTML=go('G','Overview')+btn('data-t="-1"','Dashboard',tab===-1)+go('S','Sales')+go('P','Purchases')+btn('data-go="D"','Production',inProd)+go('X','Expenses')+go('K','Stock')+go('M','Profit')+go('R','Rate calculator')+go('B','Billing')+go('Y','Day book')+go('Q','Pending payments')+go('V','Invoice / DC')+go('W','Party ledger');
  $('sub').innerHTML=inProd?go('D','Production sheet')+btn('data-t="-2"','Attendance and salary',tab===-2)+go('Z','Mix sheet')+names.map((x,i)=>btn(`data-t="${i}"`,x+' report',tab===i)).join(''):'';
 }
 const donut=(pct,label)=>`<div style="text-align:center"><div style="width:120px;height:120px;border-radius:50%;margin:auto;display:grid;place-items:center;background:conic-gradient(var(--hot) ${pct}%,var(--line) 0)"><div style="width:84px;height:84px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:600">${pct.toFixed(1)}%</div></div><span>${label}</span></div>`;
@@ -800,37 +800,43 @@ function words(num){
  return (go(num)||'Zero').replace(/\s+/g,' ').trim();
 }
 const f2=v=>v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
-function draw(v){
- const c=co(),t=totals2(v),cv=document.createElement('canvas');cv.width=1240;cv.height=1754;const g=cv.getContext('2d');
- g.fillStyle='#fff';g.fillRect(0,0,1240,1754);g.strokeStyle='#333';
- const text=(s,x,y,size=20,bold,align='left')=>{g.fillStyle='#000';g.font=(bold?'bold ':'')+size+'px sans-serif';g.textAlign=align;g.fillText(String(s??''),x,y)};
- const wrap=(s,x,y,w,size=20)=>{g.font=size+'px sans-serif';let line='';String(s||'').split(/\s+/).forEach(word=>{if(line&&g.measureText(line+' '+word).width>w){text(line,x,y,size);y+=size+6;line=word}else line=(line+' '+word).trim()});if(line){text(line,x,y,size);y+=size+6}return y};
- const box=(x,y,w,h)=>g.strokeRect(x,y,w,h);
- const logo=document.querySelector('header img');g.fillStyle='#0a1433';g.fillRect(40,40,170,140);if(logo&&logo.complete){const h=logo.naturalHeight*150/logo.naturalWidth;g.drawImage(logo,50,110-h/2,150,h)}
- text('TAX INVOICE',620,60,28,true,'center');text(c.name,620,104,34,true,'center');
- g.textAlign='center';let y=wrap(c.addr,620,134,700,18);text(`GSTIN: ${c.gstin}   Ph: ${c.phone||''}`,620,y,18,true,'center');text(c.email||'',620,y+26,18,false,'center');
- if(c.upi&&window.QRCode){const d=document.createElement('div');new QRCode(d,{text:`upi://pay?pa=${encodeURIComponent(c.upi)}&pn=${encodeURIComponent(c.name)}&am=${t.total}&cu=INR`,width:160,height:160});const q=d.querySelector('canvas');if(q){g.drawImage(q,1040,40,160,160);text('Scan to pay (UPI)',1120,225,16,false,'center')}}
- box(40,250,1160,230);g.beginPath();g.moveTo(720,250);g.lineTo(720,480);g.stroke();
- text('Bill to',55,280,18);text(v.name,55,312,24,true);y=wrap(v.addr,55,342,640,19);text('GSTIN: '+(v.gstin||'-'),55,y+4,20,true);if(v.phone)text('Ph: '+v.phone,55,y+32,18);
- [['Invoice No',v.no],['Date',dmy(v.d)],['Vehicle No',v.veh||'-'],['Place of supply',t.inter?'Other state':'Tamil Nadu (33)']].forEach((r,i)=>{text(r[0],735,290+i*48,19);text(r[1],1185,290+i*48,20,true,'right')});
- const X=[40,100,520,660,800,930,1040,1200],head=['Sl','Description of goods','HSN','Qty (kg)','Rate','GST %','Amount'];
- g.fillStyle='#e8edf7';g.fillRect(40,500,1160,44);head.forEach((h,i)=>text(h,i<2?X[i]+10:X[i+1]-10,529,18,true,i<2?'left':'right'));
- v.lines.forEach((l,i)=>{const r=575+i*36;[i+1,l.name,l.hsn,f2(n(l.qty)),f2(n(l.rate)),n(l.pct)+'%',f2(n(l.qty)*n(l.rate))].forEach((val,k)=>text(val,k<2?X[k]+10:X[k+1]-10,r,19,false,k<2?'left':'right'))});
- box(40,500,1160,520);X.slice(1,-1).forEach(x=>{g.beginPath();g.moveTo(x,500);g.lineTo(x,1020);g.stroke()});
- const sums=[['Taxable amount',t.tax],...(t.inter?[['IGST',t.g]]:[['CGST',t.g/2],['SGST',t.g/2]]),['Round off',t.total-t.tax-t.g],['TOTAL (Rs.)',t.total]];
- sums.forEach((r,i)=>{const last=i===sums.length-1;text(r[0],900,1052+i*32,last?24:19,last,'right');text(f2(r[1]),1185,1052+i*32,last?24:19,last,'right')});
- y=wrap('Amount in words: Rupees '+words(t.total)+' Only',50,1052,600,20);
- y=1250;text('HSN',55,y,18,true);text('Taxable',420,y,18,true,'right');text('Rate',560,y,18,true,'right');text(t.inter?'IGST':'CGST',760,y,18,true,'right');if(!t.inter)text('SGST',960,y,18,true,'right');text('Total tax',1185,y,18,true,'right');
- t.hsn.forEach(h=>{y+=30;text(h.hsn||'-',55,y,18);text(f2(h.t),420,y,18,false,'right');text(h.pct+'%',560,y,18,false,'right');text(f2(t.inter?h.x:h.x/2),760,y,18,false,'right');if(!t.inter)text(f2(h.x/2),960,y,18,false,'right');text(f2(h.x),1185,y,18,false,'right')});
- box(40,1470,1160,230);text('Bank details',55,1500,20,true);
- [['Bank',c.bank],['A/c name',c.holder],['A/c No',c.acc],['IFSC',c.ifsc],['Branch',c.branch]].forEach((r,i)=>text(r[0]+': '+(r[1]||''),55,1532+i*30,19));
- text('For '+c.name,1185,1500,20,true,'right');text('Authorised Signatory',1185,1680,18,false,'right');
- wrap('We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.',560,1545,330,16);
+function draw(v,copy){
+ const c=co(),t=totals2(v),dc=v.type==='dc',cv=document.createElement('canvas');cv.width=1240;cv.height=1754;const g=cv.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,1240,1754);g.strokeStyle='#222';
+ const text=(s,x,y,size=18,bold,align='left')=>{g.fillStyle='#000';g.font=(bold?'bold ':'')+size+'px sans-serif';g.textAlign=align;g.fillText(String(s??''),x,y)};
+ const wrap=(s,x,y,w,size=18,bold,align='left')=>{g.font=(bold?'bold ':'')+size+'px sans-serif';let line='';String(s||'').split(/\s+/).forEach(word=>{if(line&&g.measureText(line+' '+word).width>w){text(line,x,y,size,bold,align);y+=size+6;line=word}else line=(line+' '+word).trim()});if(line){text(line,x,y,size,bold,align);y+=size+6}return y};
+ const box=(x,y,w,h)=>g.strokeRect(x,y,w,h),rule=(x1,y1,x2,y2)=>{g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+ const logo=document.querySelector('header img');
+ if(logo&&logo.naturalWidth){const l=document.createElement('canvas');l.width=logo.naturalWidth;l.height=logo.naturalHeight;const q=l.getContext('2d');q.drawImage(logo,0,0);const im=q.getImageData(0,0,l.width,l.height),d=im.data;for(let k=0;k<d.length;k+=4)d[k]=d[k+1]=d[k+2]=(255-d[k])*.55;q.putImageData(im,0,0);g.drawImage(l,40,30,180,l.height*180/l.width)}
+ text(dc?'DELIVERY CHALLAN':'TAX INVOICE',620,90,34,true,'center');if(copy)text(copy,620,125,18,true,'center');
+ if(!dc&&c.upi&&window.QRCode){const d=document.createElement('div');new QRCode(d,{text:`upi://pay?pa=${encodeURIComponent(c.upi)}&pn=${encodeURIComponent(c.name)}&am=${t.total}&cu=INR`,width:140,height:140});const q=d.querySelector('canvas');if(q){g.drawImage(q,1060,20,140,140);text('Scan to pay (UPI)',1130,178,14,false,'center')}}
+ box(40,190,1160,500);rule(700,190,700,690);
+ let y=wrap(c.name,55,220,630,24,true);y=wrap(c.addr,55,y,630,17);y=wrap(`GSTIN: ${c.gstin}`,55,y,630,17,true);wrap(`Ph: ${c.phone||''}   ${c.email||''}`,55,y,630,17);
+ const party=(label,name,addr,gstin,top)=>{rule(40,top,700,top);text(label,55,top+24,16);let y=wrap(name,55,top+50,630,20,true);y=wrap(addr,55,y,630,16);text('GSTIN: '+(gstin||'-'),55,y,16,true)};
+ party(dc?'Consignee':'Buyer',v.name,v.addr,v.gstin,370);party('Ship to',v.sname||v.name,v.saddr||v.addr,v.sgstin||v.gstin,530);
+ [[dc?'Challan No':'Invoice No',v.no,'Dated',dmy(v.d)],['E-Way Bill No',v.eway,'Reverse charge','No'],[dc?'Purpose':'Challan No',dc?v.purpose:v.challan,'Vehicle No',v.veh],['Transport mode',v.tmode,'Transport name',v.tname],['PO No',v.pono,'PO date',v.podate&&dmy(v.podate)],['Date of supply',dmy(v.d),'Place of supply',t.inter?'Other state':'Tamil Nadu (33)']].forEach((r,k)=>{const y=190+k*68;rule(700,y+68,1200,y+68);rule(950,y,950,y+68);[[r[0],r[1],712],[r[2],r[3],962]].forEach(([a,b,x])=>{text(a,x,y+24,15);wrap(b||'-',x,y+48,225,17,true)})});
+ text('Terms of delivery',712,622,16,true);wrap(c.terms||'Subject to Chennai jurisdiction.',712,646,475,15);
+ const X=[40,100,480,600,740,870,1035,1200],H=['Sr','Description of goods','HSN','Qty (kg)','Rate','Taxable amt','Total amt'];
+ g.fillStyle='#eee';g.fillRect(40,690,1160,44);H.forEach((h,k)=>text(h,(X[k]+X[k+1])/2,718,16,true,'center'));rule(40,734,1200,734);
+ v.lines.forEach((l,k)=>{const r=764+k*30,a=n(l.qty)*n(l.rate);[k+1,l.name,l.hsn,f2(n(l.qty)),f2(n(l.rate)),f2(a),f2(a*(1+n(l.pct)/100))].forEach((val,m)=>text(val,m<3?X[m]+8:X[m+1]-8,r,17,false,m<3?'left':'right'))});
+ rule(40,1120,1200,1120);text('Total (round off '+f2(t.total-t.tax-t.g)+')',110,1147,17,true);text(f2(v.lines.reduce((a,l)=>a+n(l.qty),0)),732,1147,17,true,'right');text(f2(t.tax),1027,1147,17,true,'right');text(f2(t.total),1192,1147,19,true,'right');
+ box(40,690,1160,470);X.slice(1,-1).forEach(x=>rule(x,690,x,1160));
+ text('Amount chargeable (in words)',55,1186,15);text('E & OE',1185,1186,15,false,'right');y=wrap('Rupees '+words(t.total)+' Only',55,1212,1130,19,true);
+ const row=(cells,xs,bold)=>{cells.forEach((val,k)=>text(val,(xs[k]+xs[k+1])/2,y+22,16,bold,'center'));xs.forEach(x=>rule(x,y,x,y+32));rule(40,y,1200,y);rule(40,y+32,1200,y+32);y+=32};
+ const hx=t.inter?[40,260,500,640,900,1200]:[40,220,420,510,670,760,920,1200];
+ row(t.inter?['HSN/SAC','Taxable value','IGST %','IGST amt','Total tax']:['HSN/SAC','Taxable value','CGST %','CGST amt','SGST %','SGST amt','Total tax'],hx,true);
+ t.hsn.forEach(h=>row(t.inter?[h.hsn,f2(h.t),h.pct+'%',f2(h.x),f2(h.x)]:[h.hsn,f2(h.t),h.pct/2+'%',f2(h.x/2),h.pct/2+'%',f2(h.x/2),f2(h.x)],hx));
+ row(t.inter?['Total',f2(t.tax),'',f2(t.g),f2(t.g)]:['Total',f2(t.tax),'',f2(t.g/2),'',f2(t.g/2),f2(t.g)],hx,true);
+ y=wrap('Tax amount (in words): Rupees '+words(Math.round(t.g))+' Only (rounded)',55,y+28,1130,16,true);
+ text('Bank details',620,y+14,17,true,'center');y+=24;const bx=[40,330,590,780,980,1200];
+ row(['Account holder','Account No','IFSC','Bank','Branch'],bx,true);row([c.holder,c.acc,c.ifsc,c.bank,c.branch],bx);
+ y+=20;box(700,y,500,160);text('For '+c.name,950,y+30,17,true,'center');g.font='italic 34px cursive';g.textAlign='center';g.fillText(c.sign||'',950,y+95);text('Authorised Signatory',950,y+145,16,false,'center');
+ wrap(dc?'Goods sent under delivery challan. This is not a tax invoice.':'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.',55,y+40,600,16);text("Company's GSTIN: "+c.gstin,55,y+120,16,true);
  return cv;
 }
 async function pdfOf(list,name){
  if(!list.length){$('msg').textContent='No invoices for that period.';return}
- try{const pdf=new window.jspdf.jsPDF({unit:'px',format:[1240,1754],hotfixes:['px_scaling']});list.forEach((v,i)=>{if(i)pdf.addPage([1240,1754]);pdf.addImage(draw(v).toDataURL('image/jpeg',.9),'JPEG',0,0,1240,1754)});await saveFile(name+'.pdf',pdf.output('blob'))}
+ try{const pdf=new window.jspdf.jsPDF({unit:'px',format:[1240,1754],hotfixes:['px_scaling']});list.flatMap(v=>v.type==='dc'?['ORIGINAL FOR CONSIGNEE','DUPLICATE FOR TRANSPORTER','TRIPLICATE FOR CONSIGNOR'].map(c=>[v,c]):[[v,'']]).forEach(([v,c],i)=>{if(i)pdf.addPage([1240,1754]);pdf.addImage(draw(v,c).toDataURL('image/jpeg',.9),'JPEG',0,0,1240,1754)});await saveFile(name+'.pdf',pdf.output('blob'))}
  catch(x){$('msg').textContent='The file was not downloaded.';scrollTo(0,0)}
 }
 const page6=page;
@@ -841,23 +847,25 @@ page=function(p){
  table(['Actions','Date','No','Party','Taxable','GST','Total'],inRange().map(v=>{const t=totals2(v),id=esc(v.id);return[`<button data-v="view" data-id="${id}">View</button> <button data-v="pdf" data-id="${id}">PDF</button> <button data-v="edit" data-id="${id}">Edit</button> <button data-v="del" data-id="${id}">Delete</button>`,dmy(v.d),esc(v.no),esc(v.name),rs(t.tax),rs(t.g),rs(t.total)]}))+
  '<h2>Saved items</h2>'+table(['Material','HSN','GST %',''],gst.filter(x=>x.k==='hsn').map(x=>[esc(x.name),esc(x.hsn),n(x.pct),`<button data-v="del" data-id="${esc(x.id)}">Delete</button>`]));
 };
+const MORE=[['eway','E-Way Bill No'],['reverse','Reverse Charge (Yes / No)'],['challan','Challan No'],['mode','Transportation Mode'],['transporter','Transporter Name'],['po','PO No'],['podate','PO Date','date'],['supply','Date of Supply','date'],['place','Place of Supply'],['shipname','Ship To name (blank if same as buyer)'],['shipaddr','Ship To address'],['shipgstin','Ship To GSTIN'],['terms','Terms of Delivery']];
 const invLine=l=>`<fieldset class="ln"><legend>Item</legend>${choose('saved','Saved item',[['','Type below'],...gst.filter(x=>x.k==='hsn').map(x=>[x.id,x.name])],'')+field('lname','Material name',l.name,'text','required')+field('hsn','HSN code',l.hsn,'text','required')+field('pct','GST %',l.pct??18,'number','required')+field('qty','Quantity kg',l.qty,'number','required')+field('rate','Rate per kg ₹ (without GST)',l.rate,'number','required')}<button type="button" data-v="rm">Remove item</button></fieldset>`;
 function vform(mode,v){
  vmode=mode;vid=mode==='co'?'company':v?.id||null;v=v||{};let h;
  const buttons='<div class="row"><button class="main">Save</button><button type="button" data-v="close">Cancel</button></div><p role="alert" id="verr"></p>';
- if(mode==='co'){const c=co();h='<h2>Our details and bank</h2>'+[['name','Company name'],['gstin','GSTIN'],['addr','Address'],['phone','Phone'],['email','Email'],['bank','Bank name'],['holder','Account holder name'],['acc','Account number'],['ifsc','IFSC code'],['branch','Branch'],['upi','UPI ID (for the QR code)']].map(([k,l])=>field(k,l,c[k])).join('')}
+ if(mode==='co'){const c=co();h='<h2>Our details and bank</h2>'+[['name','Company name'],['gstin','GSTIN'],['addr','Address'],['phone','Phone'],['email','Email'],['bank','Bank name'],['holder','Account holder name'],['acc','Account number'],['ifsc','IFSC code'],['branch','Branch'],['upi','UPI ID (for the QR code)'],['sign','Signature name (biller)'],['terms','Terms of delivery'],['signer','Signature: name of the biller']].map(([k,l])=>field(k,l,c[k])).join('')}
  else if(mode==='item')h='<h2>Saved item</h2>'+field('name','Material name','','text','required')+field('hsn','HSN code','','text','required')+field('pct','GST %',18,'number','required');
- else{const today=new Date().toLocaleDateString('en-CA'),next=1+Math.max(0,...invs().filter(x=>fy(x.d)===fy(today)).map(x=>parseInt(x.no)||0));
-  h=`<h2>${vid?'Edit':'New'} invoice</h2>`+field('no','Invoice number',v.no??next,'text','required')+field('d','Date',v.d||today,'date','required')+choose('pid','Saved party',[['','New or type below'],...parties().map(x=>[x.id,x.name])],'')+field('name','Party name',v.name,'text','required')+field('gstin','GSTIN',v.gstin)+field('addr','Address',v.addr)+field('phone','Phone',v.phone)+field('veh','Vehicle number',v.veh)+`<div id="vlines">${(v.lines||[{}]).map(invLine).join('')}</div><button type="button" data-v="add">+ Add item</button>`}
+ else{const today=new Date().toLocaleDateString('en-CA'),next=1+Math.max(0,...invs().filter(x=>fy(x.d)===fy(today)&&x.type!=='dc').map(x=>parseInt(x.no)||0));
+  h=`<h2>${vid?'Edit':'New'} document</h2>`+choose('type','Document type',[['inv','Tax invoice'],['dc','Delivery challan (DC)']],v.type||'inv')+field('purpose','Purpose of DC (job work, approval, etc.)',v.purpose)+field('no','Invoice number',v.no??next,'text','required')+field('d','Date',v.d||today,'date','required')+choose('pid','Saved party',[['','New or type below'],...parties().map(x=>[x.id,x.name])],'')+field('name','Party name',v.name,'text','required')+field('gstin','GSTIN',v.gstin)+field('addr','Address',v.addr)+field('phone','Phone',v.phone)+field('veh','Vehicle number',v.veh)+[['eway','E-Way Bill No'],['challan','Challan No'],['tmode','Transport mode'],['tname','Transport name'],['pono','PO No'],['sname','Ship to name (if different)'],['saddr','Ship to address'],['sgstin','Ship to GSTIN']].map(([k,l])=>field(k,l,v[k])).join('')+field('podate','PO date',v.podate,'date')+`<details><summary>Transport, PO and ship-to (optional)</summary>${MORE.map(([k,l,type])=>field(k,l,v[k],type||'text')).join('')}</details>`+`<div id="vlines">${(v.lines||[{}]).map(invLine).join('')}</div><button type="button" data-v="add">+ Add item</button>`}
  $('vf').innerHTML=h+buttons;vshow(true);
 }
 function vshow(on){$('vf').hidden=!on;document.querySelector('main').hidden=on;scrollTo(0,0)}
 $('vf').oninput=ev=>{
  const el=ev.target,set=(box,k,v)=>box.querySelector(`[name=${k}]`).value=v||'';
  if(el.name==='pid'){const x=gst.find(g=>g.id===el.value);if(x)['name','gstin','addr','phone'].forEach(k=>set($('vf'),k,x[k]))}
+ if(el.name==='type'&&!vid){const box=$('vf').querySelector('[name=no]');box.value=(el.value==='dc'?'DC-':'')+(1+invs().filter(x=>(x.type||'inv')===el.value).length)}
  if(el.name==='saved'){const x=gst.find(g=>g.id===el.value),box=el.closest('.ln');if(x){set(box,'lname',x.name);set(box,'hsn',x.hsn);set(box,'pct',x.pct)}}
 };
-document.addEventListener('input',ev=>{const el=ev.target;if(['gstin','veh','ifsc'].includes(el.name)){const at=el.selectionStart;el.value=el.value.toUpperCase();el.setSelectionRange(at,at)}},true);
+document.addEventListener('input',ev=>{const el=ev.target;if(['gstin','veh','ifsc','shipgstin','sgstin'].includes(el.name)){const at=el.selectionStart;el.value=el.value.toUpperCase();el.setSelectionRange(at,at)}},true);
 $('vf').onsubmit=async ev=>{
  ev.preventDefault();const d=Object.fromEntries(new FormData($('vf'))),id=vid||Date.now().toString(36);
  try{
@@ -865,9 +873,9 @@ $('vf').onsubmit=async ev=>{
   else if(vmode==='item')await gsave('hsn-'+id,{...d,k:'hsn'});
   else{
    const lines=[...$('vf').querySelectorAll('.ln')].map(b=>{const g=k=>b.querySelector(`[name=${k}]`).value.trim();return{name:g('lname'),hsn:g('hsn'),pct:n(g('pct')),qty:n(g('qty')),rate:n(g('rate'))}});
-   if(!lines.length||lines.length>12){$('verr').textContent='Add 1 to 12 items.';return}
+   if(!lines.length||lines.length>9||new Set(lines.map(l=>l.hsn+'|'+l.pct)).size>5){$('verr').textContent='Add 1 to 9 items, with at most 5 HSN codes.';return}
    if(invs().some(x=>x.id!==vid&&String(x.no)===d.no.trim()&&fy(x.d)===fy(d.d))){$('verr').textContent='That invoice number is already used this financial year.';return}
-   const doc={k:'inv',no:d.no.trim(),d:d.d,name:d.name.trim(),gstin:d.gstin.trim(),addr:d.addr,phone:d.phone,veh:d.veh,lines};
+   const doc={k:'inv',...Object.fromEntries(['type','purpose','eway','challan','tmode','tname','pono','podate','sname','saddr','sgstin'].map(k=>[k,d[k]||''])),no:d.no.trim(),d:d.d,name:d.name.trim(),gstin:d.gstin.trim(),addr:d.addr,phone:d.phone,veh:d.veh,lines,...Object.fromEntries(MORE.map(([k])=>[k,d[k]||'']))};
    await gsave(id,doc);month=d.d.slice(0,7);
    const old=parties().find(x=>x.name.toLowerCase()===doc.name.toLowerCase());
    await gsave(old?.id||'party-'+id,{k:'party',name:doc.name,gstin:doc.gstin,addr:doc.addr,phone:doc.phone});
@@ -888,6 +896,37 @@ document.addEventListener('click',async ev=>{
  else if(v==='pdf')pdfOf([x],'Invoice-'+String(x.no).replace(/[^\w-]+/g,'-'));
  else if(v==='bulk')pdfOf(inRange(),'Invoices-'+(vrange==='month'?month:'FY-'+fy(month+'-01')));
  else if(v==='del'){if(b.textContent!=='Tap again'){b.textContent='Tap again';return}try{await gsave(id)}catch(e){$('msg').textContent='Could not delete.'}}
+});
+render();
+</script>
+<script>
+PAGES.W='Party ledger';let lname='';
+function ledger(){
+ let bal=0,sale=0,buy=0,got=0,gave=0;const rows=[];
+ books.filter(b=>b.party===lname&&['s','p','y','b'].includes(b.t)).sort((a,b)=>a.d.localeCompare(b.d)||a.id.localeCompare(b.id)).forEach(b=>{
+  const side=b.t==='s'||b.t==='p'?b.t:b.side;bal+=side==='s'?eff(b,'s'):-eff(b,'p');
+  const bill=b.t==='s'||b.t==='p',amount=bill?total(b):0,paid=b.t==='b'?0:n(b.paid);
+  if(b.t==='s')sale+=amount;if(b.t==='p')buy+=amount;if(side==='s')got+=paid;else gave+=paid;
+  rows.push([dmy(b.d),b.t==='s'?'Sale':b.t==='p'?'Purchase':b.t==='b'?'Old balance':side==='s'?'Received':'Paid',bill?lines(b).map(l=>`${l.item} ${net(l)} kg @ ${n(l.rate)}`).join(', '):b.t==='b'?lbl(side,n(b.paid)):b.mode,bill?kg(lines(b).reduce((a,l)=>a+net(l),0)):'',amount?money2(amount):'',paid?(side==='s'?'In ':'Out ')+money2(paid):'',netText(bal)]);
+ });
+ if(rows.length)rows.push(['Total','',`Sales ${money2(sale)}; Purchases ${money2(buy)}`,'','',`In ${money2(got)} Out ${money2(gave)}`,netText(bal)]);
+ return rows;
+}
+const LCOLS=['Date','Type','Details','Net kg','Bill amount','Money in / out','Net balance'];
+const page7=page;
+page=function(p){
+ if(p!=='W')return page7(p);
+ const who=[...new Set(books.filter(b=>['s','p','y','b'].includes(b.t)).map(b=>b.party).filter(Boolean))].sort(),rows=lname?ledger():[];
+ return `<h2>Party ledger (sales and purchases together)</h2>${choose('lname','Company name',[['','Select'],...who.map(x=>[x,x])],lname).replace('<select','<select id="lname"')}`+(lname?`<div class="row"><button class="main" data-led="pdf">Download PDF</button><button data-led="png">Download image</button></div>`+table(LCOLS,rows.map(r=>r.map(esc))):'');
+};
+document.addEventListener('change',ev=>{if(ev.target.id==='lname'){lname=ev.target.value;render()}});
+document.addEventListener('click',async ev=>{
+ const type=ev.target.closest('button')?.dataset.led;if(!type||!lname)return;
+ const old=COLS.splice(0,7,...LCOLS),make=sheet(ledger(),'Account statement: '+lname);
+ try{
+  if(type==='png'){const cv=make()[0];COLS.splice(0,7,...old);await saveFile('ledger.png',await new Promise(r=>cv.toBlob(r)))}
+  else{const pages=make(990);COLS.splice(0,7,...old);const pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'px',format:[1400,990],hotfixes:['px_scaling']});pages.forEach((cv,k)=>{if(k)pdf.addPage([1400,990],'landscape');pdf.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,0,1400,990)});await saveFile(lname.replace(/[^\w-]+/g,'-')+'-ledger.pdf',pdf.output('blob'))}
+ }catch(x){COLS.splice(0,7,...old);$('msg').textContent='The file was not downloaded.'}
 });
 render();
 </script>
