@@ -272,7 +272,7 @@ function prodPage(){
 function menu(){
  const inProd=tab==='D'||tab==='Z'||tab===-2||tab>=0;
  const btn=(attr,l,on)=>`<button ${attr} ${on?'aria-current="page"':''}>${esc(l)}</button>`,go=(k,l)=>btn(`data-go="${k}"`,l,tab===k);
- $('nav').innerHTML=go('G','Overview')+btn('data-t="-1"','Dashboard',tab===-1)+go('S','Sales')+go('P','Purchases')+btn('data-go="D"','Production',inProd)+go('X','Expenses')+go('K','Stock')+go('M','Profit')+go('R','Rate calculator')+go('B','Billing')+go('Y','Day book')+go('Q','Pending payments');
+ $('nav').innerHTML=go('G','Overview')+btn('data-t="-1"','Dashboard',tab===-1)+go('S','Sales')+go('P','Purchases')+btn('data-go="D"','Production',inProd)+go('X','Expenses')+go('K','Stock')+go('M','Profit')+go('R','Rate calculator')+go('B','Billing')+go('Y','Day book')+go('Q','Pending payments')+go('V','Invoice');
  $('sub').innerHTML=inProd?go('D','Production sheet')+btn('data-t="-2"','Attendance and salary',tab===-2)+go('Z','Mix sheet')+names.map((x,i)=>btn(`data-t="${i}"`,x+' report',tab===i)).join(''):'';
 }
 const donut=(pct,label)=>`<div style="text-align:center"><div style="width:120px;height:120px;border-radius:50%;margin:auto;display:grid;place-items:center;background:conic-gradient(var(--hot) ${pct}%,var(--line) 0)"><div style="width:84px;height:84px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:600">${pct.toFixed(1)}%</div></div><span>${label}</span></div>`;
@@ -777,5 +777,117 @@ live=function(){
 $('bf').oninput=live;
 const render4=render;
 render=function(){render4();$('view').classList?.toggle('g',tab==='G');if(tab===-1)$('view').insertAdjacentHTML('beforeend',ingotStock())};
+render();
+</script>
+<form id="vf" hidden style="padding:16px"></form>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+PAGES.V='Invoice';
+let vid=null,vmode='',vrange='month';
+const co=()=>gst.find(x=>x.id==='company')||{name:'UDHAYAM METTEALS',gstin:'33AVRPV6963F1ZV',addr:'147, Rajivgandhi Nagar, Sirungavur Vilangadupakkam, Chennai, Tamil Nadu - 600052',phone:'6369120798',email:'udhayammetteals226@gmail.com'};
+const fy=d=>{const y=+d.slice(0,4)-(+d.slice(5,7)<4?1:0);return y+'-'+String(y+1).slice(2)};
+const invs=()=>gst.filter(x=>x.k==='inv').sort((a,b)=>a.d.localeCompare(b.d)||String(a.no).localeCompare(String(b.no),undefined,{numeric:true}));
+const inRange=()=>invs().filter(x=>vrange==='month'?x.d.startsWith(month):fy(x.d)===fy(month+'-01'));
+function totals2(v){
+ const inter=v.gstin&&!v.gstin.startsWith('33'),hsn={};let tax=0,g=0;
+ v.lines.forEach(l=>{const t=Math.round(n(l.qty)*n(l.rate)*100)/100,x=Math.round(t*n(l.pct))/100,k=l.hsn+'|'+l.pct;tax+=t;g+=x;hsn[k]=hsn[k]||{hsn:l.hsn,pct:n(l.pct),t:0,x:0};hsn[k].t+=t;hsn[k].x+=x});
+ return{inter,tax,g,total:Math.round(tax+g),hsn:Object.values(hsn)};
+}
+function words(num){
+ const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'],t=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+ const two=x=>x<20?a[x]:t[x/10|0]+(x%10?' '+a[x%10]:'');
+ const go=x=>x>=1e7?go(x/1e7|0)+' Crore '+go(x%1e7):x>=1e5?two(x/1e5|0)+' Lakh '+go(x%1e5):x>=1000?two(x/1000|0)+' Thousand '+go(x%1000):x>=100?a[x/100|0]+' Hundred '+go(x%100):two(x);
+ return (go(num)||'Zero').replace(/\s+/g,' ').trim();
+}
+const f2=v=>v.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+function draw(v){
+ const c=co(),t=totals2(v),cv=document.createElement('canvas');cv.width=1240;cv.height=1754;const g=cv.getContext('2d');
+ g.fillStyle='#fff';g.fillRect(0,0,1240,1754);g.strokeStyle='#333';
+ const text=(s,x,y,size=20,bold,align='left')=>{g.fillStyle='#000';g.font=(bold?'bold ':'')+size+'px sans-serif';g.textAlign=align;g.fillText(String(s??''),x,y)};
+ const wrap=(s,x,y,w,size=20)=>{g.font=size+'px sans-serif';let line='';String(s||'').split(/\s+/).forEach(word=>{if(line&&g.measureText(line+' '+word).width>w){text(line,x,y,size);y+=size+6;line=word}else line=(line+' '+word).trim()});if(line){text(line,x,y,size);y+=size+6}return y};
+ const box=(x,y,w,h)=>g.strokeRect(x,y,w,h);
+ const logo=document.querySelector('header img');g.fillStyle='#0a1433';g.fillRect(40,40,170,140);if(logo&&logo.complete){const h=logo.naturalHeight*150/logo.naturalWidth;g.drawImage(logo,50,110-h/2,150,h)}
+ text('TAX INVOICE',620,60,28,true,'center');text(c.name,620,104,34,true,'center');
+ g.textAlign='center';let y=wrap(c.addr,620,134,700,18);text(`GSTIN: ${c.gstin}   Ph: ${c.phone||''}`,620,y,18,true,'center');text(c.email||'',620,y+26,18,false,'center');
+ if(c.upi&&window.QRCode){const d=document.createElement('div');new QRCode(d,{text:`upi://pay?pa=${encodeURIComponent(c.upi)}&pn=${encodeURIComponent(c.name)}&am=${t.total}&cu=INR`,width:160,height:160});const q=d.querySelector('canvas');if(q){g.drawImage(q,1040,40,160,160);text('Scan to pay (UPI)',1120,225,16,false,'center')}}
+ box(40,250,1160,230);g.beginPath();g.moveTo(720,250);g.lineTo(720,480);g.stroke();
+ text('Bill to',55,280,18);text(v.name,55,312,24,true);y=wrap(v.addr,55,342,640,19);text('GSTIN: '+(v.gstin||'-'),55,y+4,20,true);if(v.phone)text('Ph: '+v.phone,55,y+32,18);
+ [['Invoice No',v.no],['Date',dmy(v.d)],['Vehicle No',v.veh||'-'],['Place of supply',t.inter?'Other state':'Tamil Nadu (33)']].forEach((r,i)=>{text(r[0],735,290+i*48,19);text(r[1],1185,290+i*48,20,true,'right')});
+ const X=[40,100,520,660,800,930,1040,1200],head=['Sl','Description of goods','HSN','Qty (kg)','Rate','GST %','Amount'];
+ g.fillStyle='#e8edf7';g.fillRect(40,500,1160,44);head.forEach((h,i)=>text(h,i<2?X[i]+10:X[i+1]-10,529,18,true,i<2?'left':'right'));
+ v.lines.forEach((l,i)=>{const r=575+i*36;[i+1,l.name,l.hsn,f2(n(l.qty)),f2(n(l.rate)),n(l.pct)+'%',f2(n(l.qty)*n(l.rate))].forEach((val,k)=>text(val,k<2?X[k]+10:X[k+1]-10,r,19,false,k<2?'left':'right'))});
+ box(40,500,1160,520);X.slice(1,-1).forEach(x=>{g.beginPath();g.moveTo(x,500);g.lineTo(x,1020);g.stroke()});
+ const sums=[['Taxable amount',t.tax],...(t.inter?[['IGST',t.g]]:[['CGST',t.g/2],['SGST',t.g/2]]),['Round off',t.total-t.tax-t.g],['TOTAL (Rs.)',t.total]];
+ sums.forEach((r,i)=>{const last=i===sums.length-1;text(r[0],900,1052+i*32,last?24:19,last,'right');text(f2(r[1]),1185,1052+i*32,last?24:19,last,'right')});
+ y=wrap('Amount in words: Rupees '+words(t.total)+' Only',50,1052,600,20);
+ y=1250;text('HSN',55,y,18,true);text('Taxable',420,y,18,true,'right');text('Rate',560,y,18,true,'right');text(t.inter?'IGST':'CGST',760,y,18,true,'right');if(!t.inter)text('SGST',960,y,18,true,'right');text('Total tax',1185,y,18,true,'right');
+ t.hsn.forEach(h=>{y+=30;text(h.hsn||'-',55,y,18);text(f2(h.t),420,y,18,false,'right');text(h.pct+'%',560,y,18,false,'right');text(f2(t.inter?h.x:h.x/2),760,y,18,false,'right');if(!t.inter)text(f2(h.x/2),960,y,18,false,'right');text(f2(h.x),1185,y,18,false,'right')});
+ box(40,1470,1160,230);text('Bank details',55,1500,20,true);
+ [['Bank',c.bank],['A/c name',c.holder],['A/c No',c.acc],['IFSC',c.ifsc],['Branch',c.branch]].forEach((r,i)=>text(r[0]+': '+(r[1]||''),55,1532+i*30,19));
+ text('For '+c.name,1185,1500,20,true,'right');text('Authorised Signatory',1185,1680,18,false,'right');
+ wrap('We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.',560,1545,330,16);
+ return cv;
+}
+async function pdfOf(list,name){
+ if(!list.length){$('msg').textContent='No invoices for that period.';return}
+ try{const pdf=new window.jspdf.jsPDF({unit:'px',format:[1240,1754],hotfixes:['px_scaling']});list.forEach((v,i)=>{if(i)pdf.addPage([1240,1754]);pdf.addImage(draw(v).toDataURL('image/jpeg',.9),'JPEG',0,0,1240,1754)});await saveFile(name+'.pdf',pdf.output('blob'))}
+ catch(x){$('msg').textContent='The file was not downloaded.';scrollTo(0,0)}
+}
+const page6=page;
+page=function(p){
+ if(p!=='V')return page6(p);
+ const off=gready?'':'disabled';
+ return `<h2>Invoice</h2><div class="row"><button class="main" data-v="new" ${off}>+ New invoice</button><button data-v="co" ${off}>Our details and bank</button><button data-v="item" ${off}>+ Saved item (HSN)</button></div>`+monthPick()+`<div class="row"><button data-vr="month" class="${vrange==='month'?'main':''}">Month</button><button data-vr="fy" class="${vrange==='fy'?'main':''}">Financial year ${fy(month+'-01')}</button><button data-v="bulk">Download all shown (PDF)</button></div><div id="preview"></div>`+
+ table(['Actions','Date','No','Party','Taxable','GST','Total'],inRange().map(v=>{const t=totals2(v),id=esc(v.id);return[`<button data-v="view" data-id="${id}">View</button> <button data-v="pdf" data-id="${id}">PDF</button> <button data-v="edit" data-id="${id}">Edit</button> <button data-v="del" data-id="${id}">Delete</button>`,dmy(v.d),esc(v.no),esc(v.name),rs(t.tax),rs(t.g),rs(t.total)]}))+
+ '<h2>Saved items</h2>'+table(['Material','HSN','GST %',''],gst.filter(x=>x.k==='hsn').map(x=>[esc(x.name),esc(x.hsn),n(x.pct),`<button data-v="del" data-id="${esc(x.id)}">Delete</button>`]));
+};
+const invLine=l=>`<fieldset class="ln"><legend>Item</legend>${choose('saved','Saved item',[['','Type below'],...gst.filter(x=>x.k==='hsn').map(x=>[x.id,x.name])],'')+field('lname','Material name',l.name,'text','required')+field('hsn','HSN code',l.hsn,'text','required')+field('pct','GST %',l.pct??18,'number','required')+field('qty','Quantity kg',l.qty,'number','required')+field('rate','Rate per kg ₹ (without GST)',l.rate,'number','required')}<button type="button" data-v="rm">Remove item</button></fieldset>`;
+function vform(mode,v){
+ vmode=mode;vid=mode==='co'?'company':v?.id||null;v=v||{};let h;
+ const buttons='<div class="row"><button class="main">Save</button><button type="button" data-v="close">Cancel</button></div><p role="alert" id="verr"></p>';
+ if(mode==='co'){const c=co();h='<h2>Our details and bank</h2>'+[['name','Company name'],['gstin','GSTIN'],['addr','Address'],['phone','Phone'],['email','Email'],['bank','Bank name'],['holder','Account holder name'],['acc','Account number'],['ifsc','IFSC code'],['branch','Branch'],['upi','UPI ID (for the QR code)']].map(([k,l])=>field(k,l,c[k])).join('')}
+ else if(mode==='item')h='<h2>Saved item</h2>'+field('name','Material name','','text','required')+field('hsn','HSN code','','text','required')+field('pct','GST %',18,'number','required');
+ else{const today=new Date().toLocaleDateString('en-CA'),next=1+Math.max(0,...invs().filter(x=>fy(x.d)===fy(today)).map(x=>parseInt(x.no)||0));
+  h=`<h2>${vid?'Edit':'New'} invoice</h2>`+field('no','Invoice number',v.no??next,'text','required')+field('d','Date',v.d||today,'date','required')+choose('pid','Saved party',[['','New or type below'],...parties().map(x=>[x.id,x.name])],'')+field('name','Party name',v.name,'text','required')+field('gstin','GSTIN',v.gstin)+field('addr','Address',v.addr)+field('phone','Phone',v.phone)+field('veh','Vehicle number',v.veh)+`<div id="vlines">${(v.lines||[{}]).map(invLine).join('')}</div><button type="button" data-v="add">+ Add item</button>`}
+ $('vf').innerHTML=h+buttons;vshow(true);
+}
+function vshow(on){$('vf').hidden=!on;document.querySelector('main').hidden=on;scrollTo(0,0)}
+$('vf').oninput=ev=>{
+ const el=ev.target,set=(box,k,v)=>box.querySelector(`[name=${k}]`).value=v||'';
+ if(el.name==='pid'){const x=gst.find(g=>g.id===el.value);if(x)['name','gstin','addr','phone'].forEach(k=>set($('vf'),k,x[k]))}
+ if(el.name==='saved'){const x=gst.find(g=>g.id===el.value),box=el.closest('.ln');if(x){set(box,'lname',x.name);set(box,'hsn',x.hsn);set(box,'pct',x.pct)}}
+};
+document.addEventListener('input',ev=>{const el=ev.target;if(['gstin','veh','ifsc'].includes(el.name)){const at=el.selectionStart;el.value=el.value.toUpperCase();el.setSelectionRange(at,at)}},true);
+$('vf').onsubmit=async ev=>{
+ ev.preventDefault();const d=Object.fromEntries(new FormData($('vf'))),id=vid||Date.now().toString(36);
+ try{
+  if(vmode==='co')await gsave('company',{...d,k:'co'});
+  else if(vmode==='item')await gsave('hsn-'+id,{...d,k:'hsn'});
+  else{
+   const lines=[...$('vf').querySelectorAll('.ln')].map(b=>{const g=k=>b.querySelector(`[name=${k}]`).value.trim();return{name:g('lname'),hsn:g('hsn'),pct:n(g('pct')),qty:n(g('qty')),rate:n(g('rate'))}});
+   if(!lines.length||lines.length>12){$('verr').textContent='Add 1 to 12 items.';return}
+   if(invs().some(x=>x.id!==vid&&String(x.no)===d.no.trim()&&fy(x.d)===fy(d.d))){$('verr').textContent='That invoice number is already used this financial year.';return}
+   const doc={k:'inv',no:d.no.trim(),d:d.d,name:d.name.trim(),gstin:d.gstin.trim(),addr:d.addr,phone:d.phone,veh:d.veh,lines};
+   await gsave(id,doc);month=d.d.slice(0,7);
+   const old=parties().find(x=>x.name.toLowerCase()===doc.name.toLowerCase());
+   await gsave(old?.id||'party-'+id,{k:'party',name:doc.name,gstin:doc.gstin,addr:doc.addr,phone:doc.phone});
+   for(const l of lines)if(!gst.some(x=>x.k==='hsn'&&x.name.toLowerCase()===l.name.toLowerCase()))await gsave('hsn-'+id+lines.indexOf(l),{k:'hsn',name:l.name,hsn:l.hsn,pct:l.pct});
+  }
+  vshow(false);render();
+ }catch(x){$('verr').textContent='Could not save. Check your connection.'}
+};
+document.addEventListener('click',async ev=>{
+ const b=ev.target.closest('button');if(!b)return;const {v,vr,id}=b.dataset;
+ if(vr){vrange=vr;render()}
+ if(!v)return;const x=gst.find(g=>g.id===id);
+ if(v==='new')vform('inv');else if(v==='edit')vform('inv',x);else if(v==='co'||v==='item')vform(v);
+ else if(v==='close')vshow(false);
+ else if(v==='add'){$('vlines').insertAdjacentHTML('beforeend',invLine({}))}
+ else if(v==='rm')b.closest('.ln').remove();
+ else if(v==='view'){const img=new Image();img.src=draw(x).toDataURL('image/png');img.alt='Invoice '+x.no;img.style.cssText='width:100%;max-width:620px;border:1px solid var(--line)';$('preview').replaceChildren(img);img.scrollIntoView()}
+ else if(v==='pdf')pdfOf([x],'Invoice-'+String(x.no).replace(/[^\w-]+/g,'-'));
+ else if(v==='bulk')pdfOf(inRange(),'Invoices-'+(vrange==='month'?month:'FY-'+fy(month+'-01')));
+ else if(v==='del'){if(b.textContent!=='Tap again'){b.textContent='Tap again';return}try{await gsave(id)}catch(e){$('msg').textContent='Could not delete.'}}
+});
 render();
 </script>
