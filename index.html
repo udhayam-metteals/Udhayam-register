@@ -362,14 +362,19 @@ function money(){
  Object.entries(pay).forEach(([w,d])=>{[0,1,2].forEach(x=>{for(let k=0;k<7;k++)if(since(addDays(w,k),'9999'))m.Cash-=n(d.g?.[x+'_'+k]);if(since(w,'9999'))m.Cash-=account(x,w).adv+n(d.sp?.[x])})});
  return{Cash:m.Cash,Bank:m.Bank+m['Current account']};
 }
+function dues(side,party){
+ const mine=rawDues(side),other=rawDues(side==='s'?'p':'s');
+ Object.keys(mine).forEach(k=>{if(k in other)mine[k]-=other[k]});
+ return party===undefined?mine:party in mine?mine[party]:-(other[party]||0);
+}
 function eff(b,side){
  if(b.t===side)return total(b)-n(b.paid)+n(b.prev)*(b.ptype===(side==='p'?'Receivable':'Payable')?-1:1);
  if(b.side!==side)return 0;
  return b.t==='y'?-n(b.paid):b.t==='b'?n(b.paid):0;
 }
 const lbl=(side,v)=>v?((v>0)===(side==='p')?'Payable ':'Receivable ')+rs(Math.abs(v)):rs(0);
-const before=(b,side)=>books.filter(x=>x.party===b.party&&(x.d<b.d||(x.d===b.d&&x.id<b.id))).reduce((a,x)=>a+eff(x,side),0)+n(b.prev)*(b.ptype===(side==='p'?'Receivable':'Payable')?-1:1);
-function dues(side,party){
+const before=(b,side)=>books.filter(x=>x.party===b.party&&(x.d<b.d||(x.d===b.d&&x.id<b.id))).reduce((a,x)=>a+eff(x,side)-eff(x,side==='s'?'p':'s'),0)+n(b.prev)*(b.ptype===(side==='p'?'Receivable':'Payable')?-1:1);
+function rawDues(side,party){
  const o={};
  books.forEach(b=>{if(b.t===side||((b.t==='y'||b.t==='b')&&b.side===side))o[b.party]=(o[b.party]||0)+eff(b,side)});
  return party===undefined?o:o[party]||0;
@@ -418,7 +423,7 @@ render=function(){
  if(!str)baseRender();
  else{$('nav').innerHTML=['Dashboard',...names].map((x,i)=>`<button data-t="${i-1}">${esc(x)}</button>`).join('')+'<button data-t="-2">Daily sheet and salary</button>';$('view').dataset.k='';$('view').innerHTML=page(tab)}
  menu();
- if(tab===-1){const m=money(),s=stock('9999'),a=t=>Object.values(dues(t)).reduce((x,y)=>x+Math.max(y,0),0)+Object.values(dues(t==='s'?'p':'s')).reduce((x,y)=>x+Math.max(-y,0),0);$('view').insertAdjacentHTML('afterbegin',`<h2>Money and stock</h2><div class="tot">${tile('Cash in hand',rs(m.Cash))}${tile('Current account',rs(m.Bank))}${tile('Stock in hand (kg)',kg(s.raw+s.ing))}${tile('Cash + current account',rs(m.Cash+m.Bank))}${tile('Raw held (kg)',kg(s.raw))}${ING.map(t=>tile(t+' held (kg)',kg(itemKg(t,'9999')+typeKg(entries.filter(e=>since(e.d,'9999')),t)))).join('')}${tile('Ingots held (kg)',kg(s.ing))}${tile('To receive',rs(a('s')))}${tile('To pay',rs(a('p')))}</div>`)}
+ if(tab===-1){const m=money(),s=stock('9999'),a=t=>{const x=rawDues('s'),y=rawDues('p');return [...new Set([...Object.keys(x),...Object.keys(y)])].reduce((sum,k)=>sum+Math.max(((x[k]||0)-(y[k]||0))*(t==='s'?1:-1),0),0)};$('view').insertAdjacentHTML('afterbegin',`<h2>Money and stock</h2><div class="tot">${tile('Cash in hand',rs(m.Cash))}${tile('Current account',rs(m.Bank))}${tile('Stock in hand (kg)',kg(s.raw+s.ing))}${tile('Cash + current account',rs(m.Cash+m.Bank))}${tile('Raw held (kg)',kg(s.raw))}${ING.map(t=>tile(t+' held (kg)',kg(itemKg(t,'9999')+typeKg(entries.filter(e=>since(e.d,'9999')),t)))).join('')}${tile('Ingots held (kg)',kg(s.ing))}${tile('To receive',rs(a('s')))}${tile('To pay',rs(a('p')))}</div>`)}
 };
 const field=(k,l,v,type='text',extra='')=>`<label>${l}<input name="${k}" type="${type}" value="${esc(v??'')}" ${type==='number'?'step="any"':''} ${extra}></label>`;
 const pick=(k,l,opts,v)=>`<label>${l}<select name="${k}">${opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`;
@@ -587,6 +592,7 @@ function statement(side){
   rows.push([dmy(b.d),b.party,bill?hit.map(l=>`${l.item} ${net(l)} kg @ ${n(l.rate)}`).join(', '):b.t==='y'?'Payment ('+b.mode+')':'Old balance',bill?kg(kgs):'',bill?money2(amount):'',paid?money2(paid):'',fItem||!fName?'':lbl(side,bal)]);
  });
  if(rows.length)rows.push(['Total','','',kg(total2.kg),money2(total2.amt),fItem?'':money2(total2.paid),fItem||!fName?'':lbl(side,bal)]);
+ if(rows.length&&fName&&!fItem&&fName in rawDues(side==='s'?'p':'s'))rows.push(['','','Net after '+(side==='s'?'purchases from':'sales to')+' this party','','','',lbl(side,dues(side,fName))]);
  return rows;
 }
 const COLS=['Date','Name','Details','Net kg','Amount','Paid','Balance'];
@@ -759,7 +765,7 @@ function ingotStock(){
 }
 const netText=v=>v>0?'They owe you '+rs(v):v<0?'You owe them '+rs(-v):'Settled';
 function netTable(){
- const sale=dues('s'),buy=dues('p'),both=Object.keys(sale).filter(k=>k in buy).sort();
+ const sale=rawDues('s'),buy=rawDues('p'),both=Object.keys(sale).filter(k=>k in buy).sort();
  return '<h2>Customer and supplier together</h2>'+table(['Name','Sales balance','Purchase balance','Net'],both.map(k=>[esc(k),lbl('s',sale[k]),lbl('p',buy[k]),netText(sale[k]-buy[k])]));
 }
 const page5=page;
@@ -771,8 +777,8 @@ page=function(p){
 const live0=live;
 live=function(){
  live0();const f=$('bf').elements;if(!$('prev')||!f.party)return;
- const name=f.party.value.trim(),a=dues('s',name),b=dues('p',name);
- if(a&&b)$('prev').textContent+='. Net with this name: '+netText(a-b);
+ const name=f.party.value.trim(),a=rawDues('s')[name],b=rawDues('p')[name];
+ if(a!==undefined&&b!==undefined)$('prev').textContent+=' (sales and purchases netted)';
 };
 $('bf').oninput=live;
 const render4=render;
@@ -844,7 +850,7 @@ page=function(p){
  if(p!=='V')return page6(p);
  const off=gready?'':'disabled';
  return `<h2>Invoice</h2><div class="row"><button class="main" data-v="new" ${off}>+ New invoice</button><button data-v="co" ${off}>Our details and bank</button><button data-v="item" ${off}>+ Saved item (HSN)</button></div>`+monthPick()+`<div class="row"><button data-vr="month" class="${vrange==='month'?'main':''}">Month</button><button data-vr="fy" class="${vrange==='fy'?'main':''}">Financial year ${fy(month+'-01')}</button><button data-v="bulk">Download all shown (PDF)</button></div><div id="preview"></div>`+
- table(['Actions','Date','No','Party','Taxable','GST','Total'],inRange().map(v=>{const t=totals2(v),id=esc(v.id);return[`<button data-v="view" data-id="${id}">View</button> <button data-v="pdf" data-id="${id}">PDF</button> <button data-v="edit" data-id="${id}">Edit</button> <button data-v="del" data-id="${id}">Delete</button>`,dmy(v.d),esc(v.no),esc(v.name),rs(t.tax),rs(t.g),rs(t.total)]}))+
+ table(['Actions','Date','No','E-Way Bill','Party','Taxable','GST','Total'],inRange().map(v=>{const t=totals2(v),id=esc(v.id);return[`<button data-v="view" data-id="${id}">View</button> <button data-v="pdf" data-id="${id}">PDF</button> <button data-v="edit" data-id="${id}">Edit</button> <button data-v="del" data-id="${id}">Delete</button>`,dmy(v.d),esc(v.no),esc(v.eway||''),esc(v.name),rs(t.tax),rs(t.g),rs(t.total)]}))+
  '<h2>Saved items</h2>'+table(['Material','HSN','GST %',''],gst.filter(x=>x.k==='hsn').map(x=>[esc(x.name),esc(x.hsn),n(x.pct),`<button data-v="del" data-id="${esc(x.id)}">Delete</button>`]));
 };
 const MORE=[['eway','E-Way Bill No'],['reverse','Reverse Charge (Yes / No)'],['challan','Challan No'],['mode','Transportation Mode'],['transporter','Transporter Name'],['po','PO No'],['podate','PO Date','date'],['supply','Date of Supply','date'],['place','Place of Supply'],['shipname','Ship To name (blank if same as buyer)'],['shipaddr','Ship To address'],['shipgstin','Ship To GSTIN'],['terms','Terms of Delivery']];
