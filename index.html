@@ -1204,3 +1204,38 @@ body.wide.mini #nav .items button{justify-content:center;font-size:0!important}
  render();
 })();
 </script>
+
+<style>
+:root{--c1:#630000;--c2:#810100;--c3:#e8731a}
+:root,:root[data-theme]{--hot:var(--c3)!important}
+header,body.wide #nav,body:not(.wide) #nav summary{background:linear-gradient(170deg,var(--c1),var(--c2))!important}
+.banner{background:linear-gradient(110deg,var(--c1),var(--c2) 65%,var(--c3))!important}
+.main{background:linear-gradient(110deg,var(--c1),var(--c2))!important;border-color:var(--c2)!important}
+#nav [aria-current]{background:var(--c2)!important;box-shadow:inset 3px 0 0 var(--c3)}
+button:hover{border-color:var(--c3)}
+table th{border-bottom-color:var(--c2)!important}
+.tot div{border-top:3px solid var(--c3)!important}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin:8px 0 16px}
+.themes button{padding:8px!important;white-space:normal}
+.themes button[aria-pressed=true]{border:2px solid var(--c3)}
+.themes i{display:block;height:44px;border-radius:6px;margin-bottom:6px}
+</style>
+<script>
+(function(){
+ const T=[['Maroon ember','#630000','#810100','#e8731a'],['Emerald gold','#0f3d26','#1c6b45','#d9a520'],['Midnight sky','#0d1b3e','#1f4e8c','#38bdf8'],['Royal violet','#2a1458','#5b2a9d','#f472b6'],['Ocean teal','#06363d','#0f6e73','#f59e0b'],['Graphite silver','#17191c','#3a4048','#b8c2cc']];
+ let cur=0;try{cur=+localStorage.getItem('udTheme')||0}catch(e){}
+ if(!T[cur])cur=0;
+ const apply=()=>T[cur].slice(1).forEach((c,i)=>document.documentElement.style.setProperty('--c'+(i+1),c));
+ function picker(){
+  const v=$('view');if(tab!=='T'||v.querySelector('#themes'))return;
+  v.insertAdjacentHTML('beforeend',`<section id="themes" style="grid-column:1/-1"><h2>Theme colour</h2><div class="themes">${T.map((t,i)=>`<button type="button" data-theme-pick="${i}" aria-pressed="${i===cur}"><i style="background:linear-gradient(110deg,${t[1]},${t[2]} 60%,${t[3]})"></i>${t[0]}</button>`).join('')}</div></section>`);
+ }
+ document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-theme-pick]');if(!b)return;
+  cur=+b.dataset.themePick;apply();try{localStorage.setItem('udTheme',cur)}catch(x){}
+  document.querySelectorAll('[data-theme-pick]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ });
+ new MutationObserver(picker).observe($('view'),{childList:true});
+ apply();picker();
+})();
+</script>
