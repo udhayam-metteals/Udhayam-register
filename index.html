@@ -1081,6 +1081,10 @@ button:hover{border-color:#810100}:focus-visible{outline:2px solid #e8731a;outli
 table th{background:var(--card)!important;color:var(--mute);font-weight:600;font-size:.82rem;border-bottom:2px solid #810100}
 th,td{border-width:0 0 1px;padding:10px 12px}
 header{border-radius:0!important;font-size:1rem!important}
+body.wide.mini header{width:64px!important;height:110px!important;padding:6px!important;justify-content:center;gap:0;overflow:hidden;font-size:0!important}
+body.wide.mini header>:not(img){display:none!important}
+body.wide.mini header img{width:48px!important}
+body.wide.mini #nav{top:110px!important;padding:6px!important}
 #nav{align-items:stretch;flex-wrap:wrap;overflow:visible}
 body.wide #nav{flex-wrap:nowrap;overflow-y:auto;overflow-x:hidden;gap:2px;padding:10px}
 #nav button::before{content:none!important}
@@ -1146,9 +1150,25 @@ body.wide.mini #nav .items button{justify-content:center;font-size:0!important}
    if(old)summary.push(['Old balance',money2(old)]);
    summary.push(['Total '+(side==='p'?'payable':'receivable'),money2(total_+old)],['Paid',money2(paid)],['Balance',lbl(side,bal)]);
   }
-  const H=440+rows.length*56+130+summary.length*48+40;
+  let pays=[];
+  if(!fItem){
+   const mine=books.filter(x=>(x.t===side||((x.t==='y'||x.t==='b')&&x.side===side))&&(!party||x.party===party)).sort((a,b)=>a.d.localeCompare(b.d)||a.id.localeCompare(b.id));
+   let shown=mine.filter(x=>x.t!=='b'&&n(x.paid));
+   if(party&&list.length===1){
+    const b=list[0],next=mine.find(x=>x.t===side&&x.d>b.d);
+    shown=shown.filter(x=>x===b||(x.t==='y'&&x.d>=b.d&&(!next||x.d<next.d)));
+    const prior=mine.filter(x=>x!==b&&!shown.includes(x)&&(x.d<b.d||(x.d===b.d&&x.id<b.id)));
+    const bal=[...prior,b,...shown.filter(x=>x!==b)].reduce((a,x)=>a+eff(x,side),0),paid=shown.reduce((a,x)=>a+n(x.paid),0),old=bal-value-gst+paid;
+    summary.length=0;
+    if(gst)summary.push(['GST / tax',money2(gst)]);
+    if(old)summary.push(['Old balance',money2(old)]);
+    summary.push(['Total '+(side==='p'?'payable':'receivable'),money2(value+gst+old)],['Paid',money2(paid)],['Balance',lbl(side,bal)]);
+   }
+   pays=shown.map(x=>[dmy(x.d)+(party?'':' · '+x.party),x.mode==='Bank'?'Current account':x.mode||'Cash',money2(n(x.paid))]);
+  }
+  const H=440+rows.length*56+130+(pays.length?130+pays.length*50:0)+summary.length*48+40;
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
-  const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+  const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)},edge=(x,y,w,h)=>{g.strokeStyle='#000';g.lineWidth=2;g.strokeRect(x,y,w,h)};
   const text=(t,x,y,size,c,align='left',weight=600,max)=>{g.fillStyle=c;g.textAlign=align;g.font=`${weight} ${size}px Manrope,sans-serif`;g.fillText(t,x,y,max)};
   box(0,0,W,H,'#fff');box(0,0,W,200,GREEN);
   const logo=document.querySelector('header img');
@@ -1161,15 +1181,21 @@ body.wide.mini #nav .items button{justify-content:center;font-size:0!important}
   const dates=list.map(b=>b.d).sort(),a=dmy(dates[0]),z=dmy(dates[dates.length-1]);
   text('Date: '+(a===z?a:a+' to '+z),W-64,361,26,GREEN,'right');
   let y=400;
-  const row=(cells,bg,color,weight)=>{box(20,y,1360,56,bg);let x=20;cells.forEach((c,i)=>{const w=cols[i]*1360/1400;text(c,i<2?x+14:x+w-14,y+37,23,color,i<2?'left':'right',weight,w-22);x+=w});box(20,y+55,1360,1,'#c9d6c4');y+=56};
+  const row=(cells,bg,color,weight)=>{box(20,y,1360,56,bg);let x=20;cells.forEach((c,i)=>{const w=cols[i]*1360/1400;text(c,i<2?x+14:x+w-14,y+37,23,color,i<2?'left':'right',weight,w-22);edge(x,y,w,56);x+=w});y+=56};
   row(head,GREEN,'#fff',700);
   rows.forEach((r,i)=>row(r,i%2?'#f4f8f1':'#fff','#14211a',500));
   y+=8;box(20,y,1360,86,GREEN);
   text('TOTAL',44,y+54,32,'#fff','left',800);
   text(`Gross ${num(sum(l=>n(l.gross)))} kg    Deduction ${num(sum(l=>n(l.ded)))} kg    Net ${num(sum(net))} kg`,220,y+53,25,'#fff','left',600,780);
   text(money2(value),W-44,y+57,38,'#fff','right',800);
-  y+=110;
-  summary.forEach(([k,v],i)=>{const last=i===summary.length-1;box(760,y,620,46,last?PALE:'#f7f9f5');text(k,780,y+31,23,GREEN,'left',last?800:600);text(v,1360,y+31,23,GREEN,'right',last?800:600);y+=48});
+  edge(20,y,1360,86);y+=110;
+  if(pays.length){
+   const line=(c,bg,color,weight)=>{box(20,y,1360,50,bg);[[20,560],[580,440],[1020,360]].forEach(([x,w],i)=>{edge(x,y,w,50);text(c[i],i<2?x+14:x+w-14,y+33,23,color,i<2?'left':'right',weight,w-22)});y+=50};
+   line([side==='p'?'Payment date':'Received date','Mode',side==='p'?'Amount paid':'Amount received'],GREEN,'#fff',700);
+   pays.forEach(r=>line(r,'#fff','#14211a',500));y+=30;
+  }
+  summary.forEach(([k,v],i)=>{const last=i===summary.length-1;box(760,y,620,46,last?PALE:'#f7f9f5');text(k,780,y+31,23,GREEN,'left',last?800:600);text(v,1360,y+31,23,GREEN,'right',last?800:600);edge(760,y,620,46);y+=48});
+  edge(8,8,W-16,H-16);
   return cv;
  }
  async function output(cv,file,type){
