@@ -41,6 +41,9 @@ body.mini.wide #nav{width:64px}body.mini.wide #nav button{font-size:0;padding:8p
 #prof{margin-top:auto;display:flex;gap:8px;align-items:center;text-align:left}#prof img{width:36px;height:36px;border-radius:50%;object-fit:contain;background:#1B1717}body.mini #prof span{display:none}
 #mini{display:none}body.wide #mini{display:block;position:fixed;left:8px;bottom:8px;z-index:20}body.wide.mini header{width:64px;font-size:0}body.wide.mini header img{width:48px!important}body.wide.mini #nav{width:64px}body.wide.mini #nav button{font-size:0;padding:10px 0}body.wide.mini #nav button::before{font-size:20px}body.wide.mini main,body.wide.mini>form,body.wide.mini>div{margin-left:64px}
 #nav [data-go="V"]::before{content:"🖨️ "}#nav [data-go="W"]::before{content:"📔 "}
+#uname{background:none;border:0;padding:0;pointer-events:none}#nav #prof::before{content:none!important}
+body.wide.mini #nav #prof{justify-content:center;padding:4px 0;background:none;border:0}body.wide.mini #nav #prof img{width:44px!important;height:44px}body.wide.mini #nav #fold{font-size:18px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}.g2 section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
 </style>
 <style>body.wide main,body.wide>form{max-width:none!important}body.wide .tot{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
 @media(min-width:1200px){body.wide #view:has(section){display:grid;grid-template-columns:1fr 1fr;column-gap:12px;align-items:stretch}body.wide #view:has(section)>:not(section){grid-column:1/-1}}</style>
@@ -708,7 +711,7 @@ render();
 <script>
 const stored=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null};
 if(stored('theme'))document.documentElement.dataset.theme=stored('theme');
-$('uname').textContent=stored('uname')||'Tap to add your name';
+$('uname').textContent=stored('uname')||'Set your name in Settings';
 function find(text){
  const q=text.trim().toLowerCase(),out=[];if(q.length<2)return out;
  const add=(label,go,arg)=>{if(label.toLowerCase().includes(q))out.push({label,go,arg})};
@@ -721,8 +724,8 @@ $('q').oninput=()=>{const hits=find($('q').value);$('results').innerHTML=hits.ma
 document.addEventListener('click',ev=>{
  const b=ev.target.closest('button');if(!b)return;
  if(b.id==='theme'){const root=document.documentElement,dark=root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;root.dataset.theme=dark?'light':'dark';stored('theme',root.dataset.theme)}
- else if(b.id==='uname'){const box=document.createElement('input');box.value=stored('uname')||'';box.maxLength=30;box.setAttribute('aria-label','Your name');b.replaceWith(box);box.focus();
-  box.onblur=()=>{const v=box.value.trim();stored('uname',v);b.textContent=v||'Tap to add your name';box.replaceWith(b)};box.onkeydown=e=>{if(e.key==='Enter')box.blur()}}
+ else if(b.id==='uname-off'){const box=document.createElement('input');box.value=stored('uname')||'';box.maxLength=30;box.setAttribute('aria-label','Your name');b.replaceWith(box);box.focus();
+  box.onblur=()=>{const v=box.value.trim();stored('uname',v);b.textContent=v||'Set your name in Settings';box.replaceWith(b)};box.onkeydown=e=>{if(e.key==='Enter')box.blur()}}
  else if(b.dataset.hit){tab=b.dataset.hit;fName=fItem='';if(tab==='P'||tab==='S')fName=b.dataset.arg;else month=b.dataset.arg;$('q').value='';$('results').innerHTML='';render()}
 });
 </script>
@@ -983,7 +986,7 @@ const page8=page;
 page=function(p){
  if(p==='M2')return '<h2>Deal profit</h2>'+deal();
  if(p==='N')return '<h2>Stock movement register</h2>'+movement();
- if(p==='T')return `<h2>Settings</h2><img src="${photo()}" alt="Profile" style="width:80px;height:80px;object-fit:contain;background:#1B1717;border-radius:50%"><p>${esc(me())}</p><label>Your name<input id="pn" value="${esc(stored('uname')||'')}"></label><label>Profile photo<input id="pp" type="file" accept="image/*"></label><div class="row"><button class="main" data-psave>Save name</button><button data-v="co">Company details</button><button data-backup>Download backup</button></div><p>Add users and set permissions in Firebase: Authentication and Firestore Rules.</p>`;
+ if(p==='T')return `<h2>Settings</h2><div class="g2"><section><h2>Profile</h2><img src="${photo()}" alt="Profile" style="width:80px;height:80px;object-fit:contain;background:#1B1717;border-radius:50%"><label>Your name<input id="pn" value="${esc(stored('uname')||'')}"></label><label>Profile photo<input id="pp" type="file" accept="image/*"></label><button class="main" data-psave>Save name</button></section><section><h2>Company</h2><p>Name, GSTIN, address, bank, UPI and signature used on invoices.</p><button data-v="co">Edit company details</button></section><section><h2>Security</h2><p>${esc(me()||'Not signed in')}</p><label>Log out when not used<select id="idle">${[[0,'Never'],[15,'After 15 minutes'],[30,'After 30 minutes'],[60,'After 1 hour']].map(([v,l])=>`<option value="${v}" ${+stored('idle')===v?'selected':''}>${l}</option>`).join('')}</select></label><button data-reset>Email me a password reset link</button></section><section><h2>System</h2><p>Internet: <b>${navigator.onLine===false?'Offline':'Online'}</b></p><p>Last backup on this device: <b>${esc(stored('lastbackup')||'Not yet')}</b></p><button data-backup>Download backup</button></section></div>`;
  const html=page8(p);
  if(p==='M')return html+dayProfit();
  if(p==='K')return html+`<details><summary>Stock adjustment (after counting)</summary><label>Item<select id="ji">${ITEMS.map(i=>`<option>${esc(i)}</option>`).join('')}</select></label><label>Kg to add (use minus to reduce)<input id="jq" type="number" step="any"></label><label>Reason<input id="jn"></label><button data-adj>Save adjustment</button></details>`;
@@ -993,10 +996,10 @@ async function keepBook(id,doc){if(bdb)await bdb.collection('books').doc(id).set
 document.addEventListener('click',async ev=>{
  const b=ev.target.closest('button');if(!b)return;
  try{
-  if(b.id==='fold')document.body.classList.toggle('mini');
+  if(b.id==='fold')stored('mini',document.body.classList.toggle('mini')?'1':'');
   if('wear' in b.dataset){await keepBook('wear',{t:'c',fuel:n($('wf1').value),machine:n($('wm1').value)});render()}
   if('adj' in b.dataset&&n($('jq').value)){await keepBook('j-'+Date.now().toString(36),{t:'j',d:new Date().toLocaleDateString('en-CA'),item:$('ji').value,paid:n($('jq').value),note:$('jn').value});render()}
-  if('psave' in b.dataset){stored('uname',$('pn').value.trim());$('uname').textContent=$('pn').value.trim()||'Tap to add your name';render()}
+  if('psave' in b.dataset){stored('uname',$('pn').value.trim());$('uname').textContent=$('pn').value.trim()||'Set your name in Settings';render()}
  }catch(x){$('msg').textContent='Could not save.'}
 });
 document.addEventListener('change',ev=>{
@@ -1005,12 +1008,10 @@ document.addEventListener('change',ev=>{
  if(el.id==='pp'&&el.files[0]){const img=new Image();img.onload=()=>{const c=document.createElement('canvas'),k=160/Math.max(img.width,img.height);c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);stored('photo',c.toDataURL('image/png'));render()};img.src=URL.createObjectURL(el.files[0])}
 });
 const render5=render;
-render=function(){render5();const p=$('prof');if(p)p.innerHTML=`<img src="${photo()}" alt=""><span>${esc(stored('uname')||'Profile')}<br><small>${esc(me())}</small></span>`};
+render=function(){render5();const p=$('prof');if(p)p.innerHTML=`<img src="${photo()}" alt=""><span>${esc(stored('uname')||'Profile')}</span>`};
 render();
 </script>
-<button type="button" id="mini" aria-label="Collapse or open menu">☰</button>
 <script>
-$('mini').onclick=()=>stored('mini',document.body.classList.toggle('mini')?'1':'');
 if(stored('mini'))document.body.classList.add('mini');
 const pset=()=>books.find(b=>b.id==='pset')||{};
 function dayRows(){
@@ -1049,5 +1050,18 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
   if('adj' in b.dataset&&n($('jq').value))await putBook('j-'+Date.now().toString(36),{t:'j',d:new Date().toLocaleDateString('en-CA'),item:$('ji').value,qty:n($('jq').value),note:$('jn').value.trim()});
  }catch(e){$('msg').textContent='Could not save.'}
 });
+render();
+</script>
+<script>
+let lastUse=Date.now();
+['click','keydown','touchstart','scroll'].forEach(e=>addEventListener(e,()=>lastUse=Date.now(),{passive:true,capture:true}));
+setInterval(()=>{const m=+stored('idle');if(m&&Date.now()-lastUse>m*60000&&window.firebase?.apps?.length)window.firebase.auth().signOut()},30000);
+addEventListener('change',e=>{if(e.target.id==='idle')stored('idle',e.target.value)});
+addEventListener('click',async e=>{const b=e.target.closest?.('button');if(!b)return;
+ if('backup' in b.dataset)stored('lastbackup',new Date().toLocaleDateString('en-GB'));
+ if('reset' in b.dataset){try{await window.firebase.auth().sendPasswordResetEmail(me());$('msg').textContent='Reset link sent to '+me()}catch(x){$('msg').textContent='Could not send the reset link.'}scrollTo(0,0)}
+},true);
+const render10=render;
+render=function(){render10();const f=document.querySelector('input[accept=".json"]');if(f&&f.closest)f.closest('div').hidden=tab!=='T'};
 render();
 </script>
