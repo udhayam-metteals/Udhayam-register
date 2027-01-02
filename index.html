@@ -1256,3 +1256,70 @@ document.addEventListener('change',async ev=>{const d=ev.target.dataset?.daymix;
  try{await putBook('daymix',{t:'q',map})}catch(e){$('msg').textContent='Could not save the mix.'}
 });
 </script>
+<script>
+const OR='#e8731a',MR='#810100',TAN='#c9bfae';
+const pc={mix:'',kg:250,rec:'',raw:'',ing:'',cost:''};
+const card=(t,b)=>`<section style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0"><h2 style="margin:0 0 10px">${t}</h2>${b}</section>`;
+function combo(){
+ const today=new Date().toLocaleDateString('en-CA'),days=[...Array(10)].map((_,k)=>addDays(today,k-9)),d=days.map(x=>sum(entries.filter(e=>e.d===x))),max=Math.max(1,...d.map(x=>x.r));
+ const bars=d.map((x,i)=>`<rect x="${i*36+4}" y="${140-x.r/max*110}" width="13" height="${x.r/max*110}" fill="${TAN}"/><rect x="${i*36+18}" y="${140-x.i/max*110}" width="13" height="${x.i/max*110}" fill="${OR}"/><text x="${i*36+18}" y="154" text-anchor="middle" font-size="9" fill="currentColor">${days[i].slice(8)}</text>`).join('');
+ const pts=d.map((x,i)=>x.r?[i*36+18,100-x.i/x.r*80,(x.i/x.r*100).toFixed(0)]:null).filter(Boolean);
+ return `<svg viewBox="0 0 360 160" style="width:100%" role="img" aria-label="Raw, ingots and recovery for 10 days">${bars}<polyline fill="none" stroke="#d33" stroke-width="2" points="${pts.map(p=>p[0]+','+p[1]).join(' ')}"/>${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#d33"/><text x="${p[0]}" y="${p[1]-6}" text-anchor="middle" font-size="9" fill="currentColor">${p[2]}%</text>`).join('')}</svg><small>■ Raw kg (tan) ■ Ingots kg (orange) ● Recovery % (red)</small>`;
+}
+function reminders(){
+ const out=[],month0=new Date().toLocaleDateString('en-CA').slice(0,7),now=entries.filter(e=>e.d.startsWith(month0));
+ const noMix=now.filter(e=>!e.mix&&!e.sets.some(x=>x.mix)).length,noType=now.filter(e=>e.sets.some(x=>n(x.i)&&!(x.t||e.ing))).length;
+ if(noMix)out.push(noMix+' production entries have no mix');
+ if(noType)out.push(noType+' production entries have no BC / AA type');
+ RAW.forEach(i=>{if(itemKg(i,'9999')-usedItem(i,'9999')<-0.5)out.push('Stock of '+i+' is below zero: check it')});
+ return out;
+}
+function tasks(){
+ const list=books.filter(b=>b.t==='td').sort((a,b)=>n(a.done)-n(b.done)||String(a.due).localeCompare(String(b.due)));
+ return list.map(b=>`<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="checkbox" style="width:auto" data-done="${esc(b.id)}" ${b.done?'checked':''}><span style="flex:1;${b.done?'text-decoration:line-through;opacity:.6':''}">${esc(b.text)}${b.due?' <small>('+dmy(b.due)+')</small>':''}</span><button data-bdel="${esc(b.id)}" aria-label="Delete task">✕</button></div>`).join('')+
+ `<div class="row"><input id="tdt" placeholder="New task" style="flex:1"><input id="tdd" type="date" aria-label="Due date"><button class="main" data-todo>Add</button></div>`+reminders().map(r=>`<p style="margin:4px 0;color:${OR}">⚠ ${esc(r)}</p>`).join('');
+}
+function calcOut(){
+ const kgs=n(pc.kg),ing=kgs*n(pc.rec)/100,sales=ing*n(pc.ing),raw=kgs*n(pc.raw),proc=kgs*n(pc.cost),p=sales-raw-proc;
+ return `<div class="tot"><div>Ingots expected<b>${kg(ing)} kg</b></div><div>Sale value<b>${rs(Math.round(sales))}</b></div><div>Raw + process cost<b>${rs(Math.round(raw+proc))}</b></div><div>${p<0?'Loss':'Profit'}<b style="color:${p<0?'#f55':'#3c9'}">${rs(Math.round(p))}</b></div></div><p>${ing?'Break-even ingot rate: <b>'+rs(Math.round((raw+proc)/ing*100)/100)+'</b> per kg':'Enter kg and recovery'}</p>`;
+}
+function fillMixCalc(){
+ const m=books.find(b=>b.id===pc.mix);if(!m)return;
+ const e=expect(m.lines),c=mixCost(m.lines);pc.rec=e.known?(e.ing/e.total*100).toFixed(2):'';pc.raw=c.ok?c.rate.toFixed(2):'';
+}
+function calculator(){
+ const c=pset();if(pc.ing==='')pc.ing=c.ing||books.find(b=>b.id==='calc')?.ingot||'';
+ if(pc.cost==='')pc.cost=(6.5+(n(c.cons??1400)+n(c.dep))/250).toFixed(2);
+ const f=(k,l)=>`<label>${l}<input data-pc="${k}" type="number" step="any" value="${pc[k]}"></label>`;
+ return `<label>Saved mix<select data-pc="mix"><option value="">Type my own figures</option>${books.filter(b=>b.t==='rc').map(b=>`<option value="${esc(b.id)}" ${b.id===pc.mix?'selected':''}>${esc(b.name)}</option>`).join('')}</select></label>`+f('kg','Raw material kg')+f('rec','Recovery %')+f('raw','Raw rate per kg ₹')+f('ing','Ingot selling rate per kg ₹')+f('cost','Processing cost per raw kg ₹ (labour, coke, machine)')+`<div id="pco">${calcOut()}</div>`;
+}
+function overview(){
+ const today=new Date().toLocaleDateString('en-CA'),t=sum(entries.filter(e=>e.d===today)),m=money(),x=rawDues('s'),y=rawDues('p');
+ const net=[...new Set([...Object.keys(x),...Object.keys(y)])].map(k=>[k,(x[k]||0)-(y[k]||0)]),get=net.filter(r=>r[1]>0).sort((a,b)=>b[1]-a[1]),give=net.filter(r=>r[1]<0).map(r=>[r[0],-r[1]]).sort((a,b)=>b[1]-a[1]),tot=l=>l.reduce((a,r)=>a+r[1],0);
+ const stock=i=>Math.max(0,itemKg(i,'9999')-usedItem(i,'9999')),made=entries.filter(e=>since(e.d,'9999'));
+ const raw=Math.max(0,stock0()),bc=Math.max(0,itemKg(ING[0],'9999')+typeKg(made,ING[0])),aa=Math.max(0,itemKg(ING[1],'9999')+typeKg(made,ING[1])),all=raw+bc+aa||1,a=raw/all*100,b=a+bc/all*100;
+ const yy=+today.slice(0,4),mm=+today.slice(5,7),months=[5,4,3,2,1,0].map(k=>new Date(Date.UTC(yy,mm-1-k,1)).toISOString().slice(0,7)),val6=type=>months.map(q=>of(type).filter(z=>z.d.startsWith(q)).reduce((s,z)=>s+amt(z),0));
+ const recent=books.filter(z=>['s','p','x'].includes(z.t)).sort((p,q)=>q.d.localeCompare(p.d)).slice(0,5);
+ const q=(k,l)=>`<button data-q="${k}" ${bready?'':'disabled'}>${l}</button>`;
+ return `<div class="row">${q('s','+ Sale')}${q('p','+ Purchase')}<button data-add ${ready?'':'disabled'}>+ Production</button>${q('in','+ Money in')}${q('out','+ Money out')}</div>
+ <div class="tot">${tile('Ingots today (kg)',kg(t.i)+' <small>'+rec(t)+'</small>')}${tile('Cash + current account',rs(m.Cash+m.Bank))}${tile('To receive',rs(Math.round(tot(get))))}${tile('To pay',rs(Math.round(tot(give))))}</div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">
+ ${card('To-do list',tasks())}${card('Production and recovery',combo())}
+ ${card('Process and sell calculator',calculator())}
+ ${card('Sales and purchases',vbar(months.map(z=>new Date(z+'-01T00:00Z').toLocaleString('en',{month:'short',timeZone:'UTC'})),[{name:'Purchases',color:MR,vals:val6('p')},{name:'Sales',color:OR,vals:val6('s')}]))}
+ ${card('Stock split',`<div style="width:150px;height:150px;border-radius:50%;margin:auto;background:conic-gradient(${TAN} 0 ${a}%,${OR} ${a}% ${b}%,${MR} ${b}%)"></div><p>■ Raw ${kg(raw)} kg<br><span style="color:${OR}">■</span> BC ${kg(bc)} kg<br><span style="color:${MR}">■</span> AA / Nife ${kg(aa)} kg</p>`)}
+ ${card('Top 5 stocks',hbar(ITEMS.filter(i=>!SUP.includes(i)&&!ING.includes(i)).map(i=>[i,stock(i)]).filter(r=>r[1]).sort((p,q)=>q[1]-p[1]).slice(0,5),'kg'))}
+ ${card('Biggest balances',table(['Collect from','₹'],get.slice(0,4).map(r=>[esc(r[0]),rs(Math.round(r[1]))]))+table(['Pay to','₹'],give.slice(0,4).map(r=>[esc(r[0]),rs(Math.round(r[1]))])))}
+ ${card('Recent entries',table(['Date','Entry','₹'],recent.map(z=>[dmy(z.d).slice(0,5),esc(z.t==='x'?z.item:(z.t==='s'?'Sale: ':'Buy: ')+z.party),rs(Math.round(z.t==='x'?n(z.paid):total(z)))])))}</div>`;
+}
+function stock0(){return RAW.reduce((s,i)=>s+itemKg(i,'9999'),0)-sum(entries.filter(e=>since(e.d,'9999'))).r}
+const pageOv=page;
+page=function(p){return p==='G'?overview():pageOv(p)};
+document.addEventListener('input',ev=>{const k=ev.target.dataset?.pc;if(!k)return;pc[k]=ev.target.value;if(k==='mix'){fillMixCalc();render()}else $('pco').innerHTML=calcOut()});
+document.addEventListener('change',async ev=>{const id=ev.target.dataset?.done;if(!id)return;const t=books.find(b=>b.id===id);if(!t)return;const{id:_,...doc}=t;try{await putBook(id,{...doc,done:ev.target.checked})}catch(e){$('msg').textContent='Could not save the task.'}});
+document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.q){tab=d.q==='p'||d.q==='out'?'P':'S';render();bookForm(d.q==='s'||d.q==='p'?d.q:'y')}
+ else if('todo' in d){const text=$('tdt').value.trim();if(!text)return;try{await putBook('td-'+Date.now().toString(36),{t:'td',text,due:$('tdd').value,done:false})}catch(e){$('msg').textContent='Could not save the task.'}}
+});
+render();
+</script>
